@@ -1,23 +1,30 @@
-name: Avica
- 
-on:
-  workflow_dispatch:
- 
-jobs:
-  build:
-    name: Start Building...
-    runs-on: windows-latest
-    timeout-minutes: 360
- 
-    steps:
-      - name: Downloading & Installing Essentials
-        run: |
-          Invoke-WebRequest -Uri "https://gitlab.com/raposabrty/pcrdp/-/raw/main/Downloads.bat" -OutFile "Downloads.bat"
-          cmd /c Downloads.bat
- 
-      - name: Show Website
-        run: cmd /c show.bat
- 
-      - name: Time Counter
-        run: cmd /c loop.bat
- 
+# run_avica.ps1
+param(
+    [string]$RemoteHost = "192.168.1.50",    # Remote PC ka IP/Hostname
+    [string]$User = "MYDOMAIN\myuser",       # Remote PC ka username (DOMAIN\user ya .\localuser)
+    [string]$AppPath = "C:\Program Files\Avica\Avica.exe"  # Avica.exe ka path
+)
+
+# Prompt for password securely
+$pw = Read-Host -AsSecureString "Enter password for $User"
+$cred = New-Object System.Management.Automation.PSCredential($User,$pw)
+
+# Check if WinRM works
+Try {
+    Test-WSMan -ComputerName $RemoteHost -ErrorAction Stop
+    Write-Host "WinRM connection available on $RemoteHost"
+} Catch {
+    Write-Error "❌ Cannot connect with WinRM on $RemoteHost. Enable-PSRemoting chahiye."
+    exit 1
+}
+
+# Run Avica remotely
+Invoke-Command -ComputerName $RemoteHost -Credential $cred -ScriptBlock {
+    param($path)
+    if (Test-Path $path) {
+        Start-Process -FilePath $path -ErrorAction Stop
+        "✅ Started Avica at $path"
+    } else {
+        "❌ Avica not found at $path"
+    }
+} -ArgumentList $AppPath
